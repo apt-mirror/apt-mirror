@@ -566,7 +566,15 @@ sub find_metadata_in_release
         $release_uri  = $dist_uri . $release_filename;
         $release_path = get_variable("skel_path") . "/" . sanitise_uri($release_uri);
 
-        last if ( open $stream, "<", $release_path);
+        if ( open $stream, "<", $release_path )
+        {
+            # Skip HTML error pages that some servers send with "200 OK" instead of 404
+            my $head = join( "", grep { defined } map { scalar <$stream> } 1 .. 5 );
+            last if $head ne "" and $head !~ /<html/i and seek( $stream, 0, 0 );
+            close $stream;
+            warn("Ignoring invalid release file $release_uri\n");
+            unlink $release_path;    # and do not copy it into the mirror
+        }
         $stream = undef;
     }
 
